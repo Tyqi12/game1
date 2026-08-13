@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>榴莲壳收集与发电行动 - Durian Eco-Power</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+        }
+
+        body {
+            background-color: #1a1c18;
+            color: #e2f0d9;
+            font-family: 'Courier New', Courier, monospace;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            overflow: hidden;
+        }
+
+        #game-container {
+            position: relative;
+            width: 800px;
+            height: 600px;
+            border: 4px solid #385d25;
+            box-shadow: 0 0 20px rgba(0, 255, 100, 0.2);
+            border-radius: 8px;
+            overflow: hidden;
+            background: #2b261f; /* 初始污浊土壤颜色 */
+        }
+
+        canvas {
+            display: block;
+            image-rendering: pixelated;
+        }
+
+        /* 状态栏 UI */
+        #ui-bar {
+            position: absolute;
+            top: 12px;
+            left: 12px;
+            right: 12px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: rgba(15, 26, 12, 0.85);
+            padding: 10px 16px;
+            border: 2px solid #558b2f;
+            border-radius: 6px;
+            z-index: 10;
+        }
+
+        .stat-box {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-weight: bold;
+            font-size: 14px;
+            text-shadow: 1px 1px 0 #000;
+        }
+
+        .progress-outer {
+            width: 180px;
+            height: 18px;
+            background: #111;
+            border: 2px solid #558b2f;
+            border-radius: 3px;
+            overflow: hidden;
+            position: relative;
+        }
+
+        #power-bar {
+            width: 0%;
+            height: 100%;
+            background: linear-gradient(90deg, #76ff03, #00e676);
+            transition: width 0.3s ease;
+        }
+
+        /* 菜单/提示弹窗 */
+        .overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(10, 18, 8, 0.88);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 20;
+            gap: 20px;
+            text-align: center;
+        }
+
+        .pixel-title {
+            font-size: 28px;
+            color: #b2ff59;
+            text-shadow: 2px 2px 0 #1b5e20, 4px 4px 0 #000;
+            line-height: 1.4;
+        }
+
+        .pixel-btn {
+            background: #33691e;
+            color: #ccff90;
+            border: 3px solid #76ff03;
+            padding: 12px 32px;
+            font-size: 18px;
+            font-weight: bold;
+            font-family: inherit;
+            cursor: pointer;
+            box-shadow: 0 4px 0 #1b5e20;
+            border-radius: 4px;
+            transition: all 0.1s;
+        }
+
+        .pixel-btn:hover {
+            background: #558b2f;
+            transform: translateY(-2px);
+            box-shadow: 0 6px 0 #1b5e20;
+        }
+
+        .pixel-btn:active {
+            transform: translateY(2px);
+            box-shadow: 0 2px 0 #1b5e20;
+        }
+
+        /* 操作提示说明 */
+        .controls-hint {
+            font-size: 13px;
+            color: #aed581;
+            background: rgba(0,0,0,0.4);
+            padding: 10px 20px;
+            border-radius: 4px;
+            border: 1px dashed #558b2f;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="game-container">
+        <!-- 头部数据面板 -->
+        <div id="ui-bar">
+            <div class="stat-box">
+                <span>🎒 榴莲壳:</span>
+                <span id="bag-count" style="color: #ffff00;">0 / 5</span>
+            </div>
+            <div class="stat-box">
+                <span>⚡ 电力进度:</span>
+                <div class="progress-outer">
+                    <div id="power-bar"></div>
+                </div>
+                <span id="power-text">0%</span>
+            </div>
+        </div>
+
+        <!-- 游戏 Canvas 画布 -->
+        <canvas id="gameCanvas" width="800" height="600"></canvas>
+
+        <!-- 开始界面 -->
+        <div id="start-screen" class="overlay">
+            <h1 class="pixel-title">🍈 榴莲壳收集与发电行动 ⚡</h1>
+            <p style="color:#dcedc8; max-width: 500px; line-height: 1.6;">
+                环境正面临严重污染！收集散落的榴莲壳，送往【生态发电机】，将生物质能转化为清洁电力！
+            </p>
+            <div class="controls-hint">
+                🕹️ 控制方式：键盘 <b>W A S D</b> 或 <b>方向键</b> 移动角色
+            </div>
+            <button id="start-btn" class="pixel-btn">开始游戏</button>
+        </div>
+
+        <!-- 胜利界面 -->
+        <div id="win-screen" class="overlay hidden">
+            <h1 class="pixel-title" style="color: #76ff03;">🎉 环境净化成功！ 🎉</h1>
+            <p style="color:#e8f5e9;">你成功恢复了 100% 的绿色清洁能源发电！</p>
+            <button id="restart-btn" class="pixel-btn">再次挑战</button>
+        </div>
+    </div>
+
+    <script>
+        // --- 游戏核心参数配置 ---
+        const CANVAS_WIDTH = 800;
+        const CANVAS_HEIGHT = 600;
+        const MAX_BAG = 5;            // 背包容量
+        const MAX_DURIANS = 6;        // 地面上同时存在的最大榴莲壳数量
+
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        ctx.imageSmoothingEnabled = false; // 保持像素锐利
+
+        // --- 游戏状态变量 ---
+        let gameState = 'START'; // START, PLAYING, WIN
+        let powerPercent = 0;
+        let collectedDurians = 0;
+        let keys = {};
+
+        // --- 角色属性 ---
+        const player = {
+            x: 400,
+            y: 300,
+            size: 28,
+            speed: 4,
+            dirX: 0,
+            dirY: 1
+        };
+
+        // --- 发电机建筑物属性 ---
+        const generator = {
+            x: 680,
+            y: 80,
+            width: 80,
+            height: 80
+        };
+
+        // --- 榴莲壳列表 ---
+        let durianItems = [];
+
+        // --- 绑定事件监听 ---
+        window.addEventListener('keydown', e => keys[e.key.toLowerCase()] = true);
+        window.addEventListener('keyup', e => keys[e.key.toLowerCase()] = false);
+
+        document.getElementById('start-btn').addEventListener('click', startGame);
+        document.getElementById('restart-btn').addEventListener('click', startGame);
+
+        function startGame() {
+            powerPercent = 0;
+            collectedDurians = 0;
+            player.x = 400;
+            player.y = 300;
+            durianItems = [];
+            
+            // 初始生成榴莲壳
+            for (let i = 0; i < 4; i++) {
+                spawnDurian();
+            }
+
+            gameState = 'PLAYING';
+            document.getElementById('start-screen').classList.add('hidden');
+            document.getElementById('win-screen').classList.add('hidden');
+            updateUI();
+        }
+
+        // 随机生成榴莲壳
+        function spawnDurian() {
+            if (durianItems.length >= MAX_DURIANS) return;
+            const margin = 50;
+            const item = {
+                id: Math.random(),
+                x: margin + Math.random() * (CANVAS_WIDTH - margin * 2 - 100), // 避开右侧发电机
+                y: 80 + Math.random() * (CANVAS_HEIGHT - 140),
+                size: 20
+            };
+            durianItems.push(item);
+        }
+
+        // --- 游戏主逻辑更新 ---
+        function update() {
+            if (gameState !== 'PLAYING') return;
+
+            // 1. 角色移动
+            let moveX = 0;
+            let moveY = 0;
+
+            if (keys['w'] || keys['arrowup']) moveY -= 1;
+            if (keys['s'] || keys['arrowdown']) moveY += 1;
+            if (keys['a'] || keys['arrowleft']) moveX -= 1;
+            if (keys['d'] || keys['arrowright']) moveX += 1;
+
+            if (moveX !== 0 && moveY !== 0) {
+                moveX *= 0.7071;
+                moveY *= 0.7071;
+            }
+
+            player.x += moveX * player.speed;
+            player.y += moveY * player.speed;
+
+            // 边界约束
+            player.x = Math.max(20, Math.min(CANVAS_WIDTH - 20, player.x));
+            player.y = Math.max(70, Math.min(CANVAS_HEIGHT - 20, player.y));
+
+            // 2. 拾取榴莲壳碰撞检测
+            for (let i = durianItems.length - 1; i >= 0; i--) {
+                const d = durianItems[i];
+                const dist = Math.hypot(player.x - d.x, player.y - d.y);
+                if (dist < (player.size / 2 + d.size / 2)) {
+                    if (collectedDurians < MAX_BAG) {
+                        collectedDurians++;
+                        durianItems.splice(i, 1);
+                        updateUI();
+                        // 补充新的榴莲壳
+                        setTimeout(spawnDurian, 1500);
+                    }
+                }
+            }
+
+            // 3. 靠近发电机卸货发电
+            const distToGen = Math.hypot(player.x - (generator.x + generator.width / 2), player.y - (generator.y + generator.height / 2));
+            if (distToGen < 70 && collectedDurians > 0) {
+                powerPercent += collectedDurians * 5; // 每个榴莲壳增加5%电力
+                collectedDurians = 0;
+                if (powerPercent >= 100) {
+                    powerPercent = 100;
+                    gameState = 'WIN';
+                    document.getElementById('win-screen').classList.remove('hidden');
+                }
+                updateUI();
+            }
+        }
+
+        function updateUI() {
+            document.getElementById('bag-count').innerText = `${collectedDurians} / ${MAX_BAG}`;
+            document.getElementById('power-bar').style.width = `${powerPercent}%`;
+            document.getElementById('power-text').innerText = `${powerPercent}%`;
+        }
+
+        // --- 渲染系统 (像素风格) ---
+        function render() {
+            // 1. 动态根据净化进度改变背景与环境光影 (污染暗褐 -> 生态绿色)
+            const greenFactor = powerPercent / 100;
+            const r = Math.floor(43 - greenFactor * 25);
+            const g = Math.floor(38 + greenFactor * 70);
+            const b = Math.floor(31 - greenFactor * 10);
+            ctx.fillStyle = `rgb(${r}, ${g}, ${b})`;
+            ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+
+            // 绘制地面像素草籽/污渍纹理
+            ctx.fillStyle = `rgba(120, 200, 80, ${0.1 + greenFactor * 0.3})`;
+            for (let x = 20; x < CANVAS_WIDTH; x += 40) {
+                for (let y = 80; y < CANVAS_HEIGHT; y += 40) {
+                    ctx.fillRect(x + (y % 30), y, 6, 6);
+                }
+            }
+
+            // 2. 绘制发电机 (Pixel Generator Station)
+            ctx.fillStyle = '#37474f'; // 主体框
+            ctx.fillRect(generator.x, generator.y, generator.width, generator.height);
+            ctx.fillStyle = powerPercent > 0 ? '#00e676' : '#ff1744'; // 状态指示灯
+            ctx.fillRect(generator.x + 10, generator.y + 10, 16, 16);
+            
+            // 发电机顶部电池柱
+            ctx.fillStyle = '#263238';
+            ctx.fillRect(generator.x + 35, generator.y + 15, 35, 50);
+            ctx.fillStyle = '#76ff03';
+            const filledHeight = (46 * powerPercent) / 100;
+            ctx.fillRect(generator.x + 37, generator.y + 63 - filledHeight, 31, filledHeight);
+
+            // 文字标注
+            ctx.fillStyle = '#ffffff';
+            ctx.font = '12px Courier New';
+            ctx.fillText("ECO-GEN", generator.x + 12, generator.y + 75);
+
+            // 3. 绘制榴莲壳 (带刺像素小圆球)
+            durianItems.forEach(d => {
+                ctx.fillStyle = '#8d6e63'; // 壳底色
+                ctx.beginPath();
+                ctx.arc(d.x, d.y, d.size / 2, 0, Math.PI * 2);
+                ctx.fill();
+
+                // 尖刺细节
+                ctx.fillStyle = '#33691e';
+                ctx.fillRect(d.x - 8, d.y - 8, 4, 4);
+                ctx.fillRect(d.x + 4, d.y - 8, 4, 4);
+                ctx.fillRect(d.x - 8, d.y + 4, 4, 4);
+                ctx.fillRect(d.x + 4, d.y + 4, 4, 4);
+                ctx.fillRect(d.x - 2, d.y - 10, 4, 4);
+            });
+
+            // 4. 绘制环保主角 (像素小人)
+            ctx.fillStyle = '#c0ca33'; // 环保小帽子
+            ctx.fillRect(player.x - 10, player.y - 16, 20, 6);
+            ctx.fillStyle = '#ffcc80'; // 头部
+            ctx.fillRect(player.x - 8, player.y - 10, 16, 10);
+            ctx.fillStyle = '#2e7d32'; // 绿色环保服
+            ctx.fillRect(player.x - 10, player.y, 20, 14);
+            ctx.fillStyle = '#1b5e20'; // 裤子
+            ctx.fillRect(player.x - 8, player.y + 14, 6, 8);
+            ctx.fillRect(player.x + 2, player.y + 14, 6, 8);
+
+            // 如果背着榴莲壳，背上显示提示
+            if (collectedDurians > 0) {
+                ctx.fillStyle = '#76ff03';
+                ctx.font = 'bold 12px monospace';
+                ctx.fillText(`+${collectedDurians}`, player.x - 10, player.y - 22);
+            }
+        }
+
+        // --- 引擎主循环 ---
+        function loop() {
+            update();
+            render();
+            requestAnimationFrame(loop);
+        }
+
+        loop();
+    </script>
+</body>
+</html>
